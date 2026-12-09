@@ -21,6 +21,11 @@ from random import seed, choice
 from sympy import bell, factorial2, catalan, Symbol, factor, fraction
 from sympy.combinatorics import SymmetricGroup
 import haarpy as ap
+from haarpy.partition import (
+    _coarsed_partition,
+    _restricted_partition,
+    _sequence_to_partition,
+)
 
 seed(137)
 d = Symbol("d")
@@ -127,6 +132,55 @@ def test_powerset_type_error(value):
 def test_powerset_cardinality(value):
     "tets the cardinality of the powerset"
     assert len(tuple(ap.powerset(value))) == 2**value
+
+
+
+@pytest.mark.parametrize(
+    "sequence, partition",
+    [
+        ((), ((),)),
+        ((7,), ((0,),)),
+        ((1,1,1,1), ((0,1,2,3),)),
+        ((2,1,2,1), ((0,2), (1,3),)),
+        ((3,1,2,8,1,3), ((0,5), (1,4), (2,), (3,))),
+    ],
+)
+def test_sequence_to_partition(sequence, partition):
+    "Test against hand calculated cases"
+    assert _sequence_to_partition(sequence) == partition
+
+
+@pytest.mark.parametrize(
+    "partition, subset, restricted",
+    [
+        (((),), (), ((),)),
+        (((0,1), (2,3)), (), ((),)),
+        (((0,1), (2,3)), (3,), ((0,),)),
+        (((0,1), (2,3)), (0,3), ((0,),(1,))),
+        (((0,1), (2,3)), (2,3), ((0,1),)),
+        (((0,4,5), (1,), (2,3)), (1,4,5), ((0,), (1,2))),
+        (((0,4,5), (1,), (2,3)), (1,3), ((0,), (1,))),
+    ],
+)
+def test_restricted_partition(partition, subset, restricted):
+    "Test against hand calculated cases"
+    assert _restricted_partition(partition, subset) == restricted
+
+
+@pytest.mark.parametrize(
+    "partition, subset, coarsed",
+    [
+        (((0,1), (2,3)), (), ((0,1), (2,3))),
+        (((0,1), (2,3)), (1,), ((0,1), (2,3))),
+        (((0,1), (2,3)), (0,1), ((0,1,2,3),)),
+        (((0,1,4), (2,3,5), (6,7)), (0,1), ((0,1,2,3,4,5), (6,7))),
+        (((0,1,4), (2,6,7), (3,5)), (1,2), ((0,1,4), (2,3,5,6,7))),
+        (((0,1,4), (2,3,5,9), (6,), (7,8)), (1,3), ((0,1,4), (2,3,5,7,8,9), (6,))),
+    ],
+)
+def test_coarsed_partition(partition, subset, coarsed):
+    "Test against hand calculated cases"
+    assert _coarsed_partition(partition, subset) == coarsed
 
 
 @pytest.mark.parametrize("size", range(1, 7))

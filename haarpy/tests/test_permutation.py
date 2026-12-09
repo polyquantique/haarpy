@@ -16,12 +16,14 @@ Permutation matrices tests
 """
 
 import pytest
-from math import factorial
+from math import factorial, prod
 from random import seed, randint
-from itertools import product
+from itertools import product, chain
 from fractions import Fraction
 from sympy import Symbol, simplify, factor, fraction
 import haarpy as ap
+from haarpy.partition import _sequence_to_partition
+from haarpy._utils import _expand_centered_monomials, _simplify
 
 seed(137)
 d = Symbol("d")
@@ -152,10 +154,11 @@ def test_mobius_function_value_error(partition_1, partition_2):
 def test_weingarten_centered_permutation_hand_calculated(partition1, partition2, result_key):
     "Test Weingarten centered permutation function against hand calculated cases"
     dimension = randint(10, 99)
+    centering = tuple((i,) for i in range(sum(map(len, partition1))))
     assert ap.weingarten_centered_permutation(
-        partition1, partition2, d
+        centering, partition1, partition2, d
     ).equals(hand_calculated_weingarten[result_key]) and ap.weingarten_centered_permutation(
-        partition1, partition2, dimension
+        centering, partition1, partition2, dimension
     ) == Fraction(
         hand_calculated_weingarten[result_key].subs(d, dimension)
     )
@@ -289,7 +292,8 @@ def test_haar_integral_centered_permutation_weingarten(row_indices, column_indic
         sum(value * hand_calculated_weingarten[key] for key, value in result_dict.items())
     )
     num, denum = fraction(result)
-    assert ap.haar_integral_centered_permutation(row_indices, column_indices, d).equals(
+    centering = tuple((i,) for i in range(len(row_indices)))
+    assert ap.haar_integral_centered_permutation(centering, row_indices, column_indices, d).equals(
         factor(num) / factor(denum)
     )
 
@@ -303,8 +307,9 @@ def test_haar_integral_centered_permutation_weingarten(row_indices, column_indic
 )
 def test_haar_integral_centered_permutation_type_error(row_indices, column_indices):
     "test haar_integral_centered_permutation_weingarten type error"
+    centering = tuple((i,) for i in range(len(row_indices)))
     with pytest.raises(TypeError):
-        ap.haar_integral_centered_permutation(row_indices, column_indices, d)
+        ap.haar_integral_centered_permutation(centering, row_indices, column_indices, d)
 
 
 @pytest.mark.parametrize(
@@ -316,5 +321,66 @@ def test_haar_integral_centered_permutation_type_error(row_indices, column_indic
 )
 def test_haar_integral_centered_permutation_value_error(row_indices, column_indices):
     "test haar_integral_centered_permutation_weingarten value error"
-    with pytest.raises(ValueError, match="Wrong tuple format"):
-        ap.haar_integral_centered_permutation(row_indices, column_indices, d)
+    centering = tuple((i,) for i in range(len(row_indices)))
+    with pytest.raises(ValueError):
+        ap.haar_integral_centered_permutation(centering, row_indices, column_indices, d)
+
+
+@pytest.mark.parametrize(
+    "row_seq, col_seq",
+    [
+        ((0,0), (0,0)),
+        ((1,0), (0,1)),
+        ((0,1,2), (2,1,0)),
+        ((1, 2, 3), (1, 2, 3)),
+        ((1, 2, 3), (1, 2, 2)),
+        ((1, 2, 3, 4), (1, 2, 3, 4)),
+        ((1, 2, 3, 2), (1, 1, 1, 1)),
+        ((1, 1, 1, 1), (1, 1, 1, 1)),
+    ],
+)
+def test_haar_integral_centered_permutation_maximum_partition(row_seq, col_seq):
+    "Test maximum partition always vanish"
+    maximum_partition = (tuple(i for i in range(len(row_seq))),)
+    assert not ap.haar_integral_centered_permutation(maximum_partition, row_seq, col_seq, d)
+
+
+@pytest.mark.parametrize(
+    "partition, row_seq, col_seq",
+    [
+        (((0,1), (2,3)), (0,0,0,0), (0,0,0,0)),
+        (((0,1), (2,3)), (0,0,1,1), (0,0,1,1)),
+        (((0,2), (1,3)), (0,0,1,1), (0,0,1,1)),
+        (((0,1), (2,3)), (0,1,2,3), (0,1,2,3)),
+        (((0,1), (2,3,4)), (1,1,2,3,4), (1,1,2,3,4)),
+        (((0,1), (2,3), (4,5)), (0,0,1,1,2,2), (0,0,1,1,2,2)),
+        (((0,1,2),(3,4,5)), (1,2,3,1,2,3), (1,2,3,1,2,3)),
+        (((0,), (1,2), (3,4,5)), (1,2,2,3,4,5), (1,2,2,3,4,5)),
+    ],
+)
+def test_haar_integral_centered_brute_force(partition, row_seq, col_seq):
+    "Test integral against brute force algorithm"
+    count = _expand_centered_monomials(partition)
+    brute_force_total = 0
+    for term, coef in count.items():
+        if not coef:
+            continue
+        brute_force = coef
+        for monomial in term:
+            row_partition = _sequence_to_partition(tuple(row_seq[i] for i in monomial))
+            column_partition = _sequence_to_partition(tuple(col_seq[i] for i in monomial))
+
+            brute_force *= (
+                1 / prod(d - i for i, _ in enumerate(row_partition))
+                if row_partition == column_partition
+                else 0
+            )
+            if row_partition != column_partition:
+                break
+
+        brute_force_total += brute_force
+
+    assert (
+        ap.haar_integral_centered_permutation(partition, row_seq, col_seq, d)
+        == _simplify(brute_force_total)
+    )

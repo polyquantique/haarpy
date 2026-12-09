@@ -16,7 +16,8 @@ Utility Python interface
 """
 
 from math import factorial, prod
-from itertools import product
+from itertools import product, combinations
+from collections import Counter
 from collections.abc import Iterable
 from fractions import Fraction
 from sympy import Add, Mul, together, fraction, factor, factor_list, Expr, PolificationFailed
@@ -267,3 +268,50 @@ def _compressed_unitary_pair(
             matrix_list[i][r][c] += 1
 
     return [tuple(tuple(row) for row in matrix) for matrix in matrix_list]
+
+
+def _expand_centered_monomials(
+    partition: tuple[tuple[int, ...], ...],
+) -> Counter:
+    """Expands an average of centered monomials into individual monomials
+
+    Given a partition representing a product of centered monomials, expands
+    the corresponding average into a linear combination of uncentered
+    monomials using inclusion-exclusion. Each monomial is represented by a
+    partition, and the returned Counter maps each partition to its integer
+    coefficient.
+
+    This expansion is primarily intended for validating the centered-monomial
+    algorithm against brute-force computations.
+
+    Parameters
+    ----------
+    partition: tuple[tuple[int, ...], ...]
+        A partition representing a product of centered monomials
+
+    Returns:
+    Counter
+        A Counter mapping the partitions of individual monomials to their
+        integer coefficients in the expansion
+    """
+    n = len(partition)
+    expansion = Counter()
+
+    for r in range(n + 1):
+        for indices in combinations(range(n), r):
+            selected = [partition[i] for i in indices]
+            unselected = [
+                partition[i]
+                for i in range(n)
+                if i not in indices
+            ]
+
+            if selected:
+                selected = (tuple(x for m in selected for x in m),)
+            else:
+                selected = ()
+
+            term = tuple(sorted(selected + tuple(unselected)))
+            expansion[term] += (-1) ** (n - r)
+
+    return expansion

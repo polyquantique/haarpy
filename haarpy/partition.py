@@ -19,10 +19,13 @@ References
     [1] Collins, B., & Nagatsu, M. (2025). Weingarten calculus for centered random permutation
     matrices. arXiv preprint arXiv:2503.18453.
 
-    [2] Matsumoto, S. (2013). Weingarten calculus for matrix ensembles associated with compact
+    [2] Cardin, Y., Collins, B., & Nagatsu, M. (2026). Moments of centered monomials in random
+    permutation matrices. arXiv preprint arxiv:2612.13224.
+
+    [3] Matsumoto, S. (2013). Weingarten calculus for matrix ensembles associated with compact
     symmetric spaces. arXiv preprint arXiv:1301.5401.
 
-    [3] Nica, A., & Speicher, R. (2006). Lectures on the combinatorics of free probability
+    [4] Nica, A., & Speicher, R. (2006). Lectures on the combinatorics of free probability
     (Vol. 13). Cambridge University Press.
 """
 
@@ -150,6 +153,110 @@ def powerset(k: int) -> Iterator[tuple[int, ...]]:
 
     seq = range(k)
     return chain.from_iterable(combinations(seq, val) for val in range(k + 1))
+
+
+@lru_cache
+def _coarsed_partition(
+    partition: tuple[tuple[int, ...], ...],
+    subset: tuple[int, ...],
+) -> tuple[tuple[int, ...], ...]:
+    r"""Returns :math:`\pi_{M}`, the partition obtained from the math:`T` blocks partition
+    math:`\pi` by merging all blocks math:`B_t` with math:`t\in M\subseteq [T]` into
+    one block and leaving the other blocks unchanged
+
+    Parameters
+    ----------
+    partition : tuple[tuple[int, ...], ...]
+        The partition :math:`\pi` with math:`T` blocks
+
+    subset : tuple[int, ...]
+        A subset of :math:`[T]`
+
+    Returns
+    -------
+    tuple[tuple[int, ...], ...]
+        The coarsed partition
+    """
+    if len(subset) <= 1:
+        return partition
+
+    rest_partition = (tuple(sorted(element for block in subset for element in partition[block])),)
+    fix_partition = tuple(
+        partition[block] for block in range(len(partition)) if block not in subset
+    )
+    return tuple(
+        sorted(
+            rest_partition + fix_partition,
+            key=lambda x: x[0],
+        )
+    )
+
+
+@lru_cache
+def _restricted_partition(
+    partition: tuple[tuple[int, ...], ...],
+    subset: tuple[int, ...],
+) -> tuple[tuple[int, ...], ...]:
+    r"""Returns :math:`\pi\big|_{A}`, the restriction of partition :math:`\pi\in\mathcal{P}(k)`
+    to the set :math:`A\subseteq [k]`
+
+    Parameters
+    ----------
+    partition : tuple[tuple[int, ...], ...]
+        The partition :math:`\pi\in\mathcal{P}(k)`
+
+    subset : tuple[int, ...]
+        A subset :math:`A\subseteq [k]`
+
+    Returns
+    -------
+    tuple[tuple[int, ...], ...]
+        The partition restricted to the input set :math:`A\subseteq [k]`
+
+    Notes
+    -----
+    The elements of the output partition are reindexed so that it partitions the set
+    :math:`\pi\in\mathcal{P}(\ell)` for a given interger :math:`|A| = \ell \leq k`
+    """
+    if not subset:
+        return ((),)
+    subset_idx = {value: index for index, value in enumerate(subset)}
+    comprehension = tuple(tuple(subset_idx[i] for i in block if i in subset) for block in partition)
+    return tuple(
+        sorted(
+            (block for block in comprehension if block),
+            key=lambda x: x[0],
+        )
+    )
+
+
+@lru_cache
+def _sequence_to_partition(
+    sequence: tuple[int, ...],
+) -> tuple[tuple[int, ...], ...]:
+    r"""Returns the partition :math:`\Pi_{\mathbf{i}}\in\mathcal{P}(k)` associated
+    to a sequence :math:`\mathbf{i} = (i_1,\dots, i_k)`
+
+    Parameters
+    ----------
+    sequence : tuple[int, ...]
+        A sequence :math:`\mathbf{i} = (i_1,\dots, i_k)`
+
+    Returns
+    -------
+    tuple[tuple[int, ...], ...]
+        The associated partition :math:`\Pi_{\mathbf{i}}\in\mathcal{P}(k)`
+    """
+    return (
+        tuple(
+            sorted(
+                tuple(sorted(index for index, value in enumerate(sequence) if value == unique))
+                for unique in set(sequence)
+            )
+        )
+        if sequence
+        else ((),)
+    )
 
 
 @lru_cache
