@@ -38,7 +38,7 @@ from .partition import _coarsed_partition, _restricted_partition, _sequence_to_p
 def mobius_function(
     partition_1: tuple[tuple[int, ...], ...], partition_2: tuple[tuple[int, ...], ...]
 ) -> int:
-    """Returns the Möbius function of two given partitions
+    """Returns the Möbius function of two given partitions (see [1])
 
     Parameters
     ----------
@@ -90,7 +90,7 @@ def weingarten_permutation(
     second_partition: tuple[tuple[int, ...], ...],
     dimension: Symbol,
 ) -> Expr:
-    r"""Returns the Weingarten function for random permutation matrices
+    r"""Returns the Weingarten function for random permutation matrices (see [1] Eq. (2.3))
 
     Parameters
     ----------
@@ -165,7 +165,7 @@ def weingarten_centered_permutation(
     partition_2: tuple[tuple[int, ...], ...],
     dimension: Symbol | int,
 ) -> Expr | Fraction:
-    r"""Returns the Weingarten function for centered random permutation matrices
+    r"""Returns the Weingarten function for centered random permutation matrices (see [2] Eq. (3))
 
     Parameters
     ----------
@@ -314,7 +314,8 @@ def haar_integral_centered_permutation(
     column_indices: tuple[int, ...],
     dimension: Symbol | int,
 ) -> Expr | Fraction:
-    """Returns the integral over centered monomials of Haar random permutation matrices
+    """Returns the integral over centered monomials of Haar random permutation
+    matrices (see [2] Eq. (5))
 
     Parameters
     ----------
