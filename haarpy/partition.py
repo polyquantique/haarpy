@@ -28,7 +28,7 @@ References
 
 from functools import lru_cache
 from collections.abc import Iterator
-from itertools import product
+from itertools import product, chain, combinations
 from sympy import Symbol, Matrix, Expr
 
 
@@ -65,7 +65,7 @@ def set_partitions(collection: tuple) -> Iterator[tuple[tuple, ...]]:
     if not isinstance(collection, tuple):
         raise TypeError("collection must be a tuple")
 
-    if len(collection) in (0,1):
+    if len(collection) in (0, 1):
         yield (collection,)
         return
 
@@ -108,7 +108,7 @@ def pair_partitions(
     if not isinstance(seed, tuple):
         raise TypeError("seed must be a tuple")
 
-    if len(seed) in (0,2):
+    if len(seed) in (0, 2):
         yield (seed,)
         return
 
@@ -118,6 +118,38 @@ def pair_partitions(
         rest_partitions = pair_partitions(rest)
         for p in rest_partitions:
             yield ((item_partition),) + p
+
+
+def powerset(k: int) -> Iterator[tuple[int, ...]]:
+    r"""returns the powerset of the sequence :math:`\{0,1,...,k-1\}`
+
+    Parameters
+    ----------
+    k : int
+        The size of the set :math:`[k] = \{0,1,\dots, k-1\}`
+
+    Raises
+    ------
+    TypeError
+        If ``k`` is not a nonnegative integer
+
+    Returns
+    -------
+    Iterator[tuple[int, ...]]
+        The subsets of :math:`\{0,1,...,k-1\}`
+
+    Examples
+    --------
+    >>> from haarpy import powerset
+    >>> print(list(powerset(3)))
+    [(), (0,), (1,), (2,), (0, 1), (0, 2), (1, 2), (0, 1, 2)]
+
+    """
+    if not isinstance(k, int) or k < 0:
+        raise TypeError
+
+    seq = range(k)
+    return chain.from_iterable(combinations(seq, val) for val in range(k + 1))
 
 
 @lru_cache

@@ -51,7 +51,7 @@ def test_set_partition_minimum_partition(size):
         tuple(
             partition
             for partition in ap.set_partitions(tuple(range(size)))
-            if len(partition) == size and all(len(part) == 1 for part in partition)            
+            if len(partition) == size and all(len(part) == 1 for part in partition)
         )
     )
 
@@ -106,6 +106,27 @@ def test_pair_partitions_type_error(seed):
         match="seed must be a tuple",
     ):
         [_ for _ in ap.pair_partitions(seed)]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        -1,
+        "a",
+        (0, 1),
+        [],
+    ],
+)
+def test_powerset_type_error(value):
+    "Test powerset TypeError"
+    with pytest.raises(TypeError):
+        ap.powerset(value)
+
+
+@pytest.mark.parametrize("value", range(0, 10))
+def test_powerset_cardinality(value):
+    "tets the cardinality of the powerset"
+    assert len(tuple(ap.powerset(value))) == 2**value
 
 
 @pytest.mark.parametrize("size", range(1, 7))
