@@ -165,6 +165,19 @@ def test_weingarten_centered_permutation_hand_calculated(partition1, partition2,
 
 
 @pytest.mark.parametrize(
+    "centering, partition1, partition2",
+    [
+        (((0,),), ((0,), (1,)), ((0,), (1,))),
+        (((0,1,2),), ((0,), (1,)), ((0, 1),)),
+    ],
+)
+def test_weingarten_centered_permutation_value_error(centering, partition1, partition2):
+    "test eingarten_centered_permutation value error"
+    with pytest.raises(ValueError):
+        ap.weingarten_centered_permutation(centering, partition1, partition2, d)
+
+
+@pytest.mark.parametrize(
     "row_indices, column_indices",
     [
         ((1, 2, 3, 4), (1, 2, 3, 4)),
@@ -299,17 +312,19 @@ def test_haar_integral_centered_permutation_weingarten(row_indices, column_indic
 
 
 @pytest.mark.parametrize(
-    "row_indices, column_indices",
+    "row_indices, column_indices, dimension",
     [
-        ((1, 2, 3), 12),
-        ({3, 4, 5}, (3, 4, 5)),
+        ((1, 2, 3), 12, d),
+        ({3, 4, 5}, (3, 4, 5), d),
+        ((1,2,3), (1,2,3), 'a'),
+        ((1,2,3), (1,2,3), 1+2j),
     ],
 )
-def test_haar_integral_centered_permutation_type_error(row_indices, column_indices):
+def test_haar_integral_centered_permutation_type_error(row_indices, column_indices, dimension):
     "test haar_integral_centered_permutation_weingarten type error"
     centering = tuple((i,) for i in range(len(row_indices)))
     with pytest.raises(TypeError):
-        ap.haar_integral_centered_permutation(centering, row_indices, column_indices, d)
+        ap.haar_integral_centered_permutation(centering, row_indices, column_indices, dimension)
 
 
 @pytest.mark.parametrize(
@@ -363,8 +378,6 @@ def test_haar_integral_centered_brute_force(partition, row_seq, col_seq):
     count = _expand_centered_monomials(partition)
     brute_force_total = 0
     for term, coef in count.items():
-        if not coef:
-            continue
         brute_force = coef
         for monomial in term:
             row_partition = _sequence_to_partition(tuple(row_seq[i] for i in monomial))
@@ -375,8 +388,6 @@ def test_haar_integral_centered_brute_force(partition, row_seq, col_seq):
                 if row_partition == column_partition
                 else 0
             )
-            if row_partition != column_partition:
-                break
 
         brute_force_total += brute_force
 
