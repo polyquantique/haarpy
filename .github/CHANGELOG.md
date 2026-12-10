@@ -1,12 +1,21 @@
 # Release 0.1.2
 
 ### New features
-* Added functions `haar_integral_centered_unitary` and `centered_unitary_weingarten_function` to compute moments and Weingarten function of block-centered monomials of Haar-random unitary matrices respectively. (See [10.1007/s00222-024-01259-z](https://doi.org/10.1007/s00222-024-01259-z))
 * Added a `powerset` function that yields all subsets of [n]:={0,1,...,n-1} for a given integer parameter n.
 
 ### Breaking changes
 * The function `haar_integral_centered_permutation` based on [arXiv:2503.18453](https://arxiv.org/abs/2503.18453) Thm. 2.1 to compute moments of (single entry) centered monomials in random permutation matrices has been generalized based on [arXiv:2612.13224](https://arxiv.org/abs/2612.13224) to compture moments of block-centered monomials in random permutation matrices. A new parameter `centering_partition` that dictates the block-centering is now required.
 * The function `weingarten_centered_permutation` has also been generalized based on the statement above. Once again, a new parameter `centering_partition` that dictates the block-centering is now required.
+
+### Improvements
+
+### Bug fixes
+
+### Contributors
+
+This release contains contributions from (in alphabetical order):
+
+Yanic Cardin
 
 # Release 0.1.1
 
