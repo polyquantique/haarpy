@@ -130,7 +130,7 @@ def test_powerset_type_error(value):
 
 @pytest.mark.parametrize("value", range(0, 10))
 def test_powerset_cardinality(value):
-    "tets the cardinality of the powerset"
+    "test the cardinality of the powerset"
     assert len(tuple(ap.powerset(value))) == 2**value
 
 
