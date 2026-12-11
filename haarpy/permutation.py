@@ -18,6 +18,9 @@ References
 ----------
     [1] Collins, B., & Nagatsu, M. (2025). Weingarten calculus for centered random permutation
     matrices. arXiv preprint arXiv:2503.18453.
+
+    [2] Cardin, Y., Collins, B., & Nagatsu, M. (2026). Moments of centered monomials in random
+    permutation matrices. arXiv preprint arxiv:2612.13224.
 """
 
 from math import factorial, prod
@@ -25,16 +28,17 @@ from functools import lru_cache
 from itertools import product
 from collections.abc import Sequence
 from fractions import Fraction
-from sympy import Expr, Symbol, binomial
-from haarpy import set_partitions, meet_operation, join_operation, partial_order
+from sympy import Expr, Symbol
+from haarpy import set_partitions, meet_operation, partial_order, powerset
 from ._utils import _simplify
+from .partition import _coarsed_partition, _restricted_partition, _sequence_to_partition
 
 
 @lru_cache
 def mobius_function(
     partition_1: tuple[tuple[int, ...], ...], partition_2: tuple[tuple[int, ...], ...]
 ) -> int:
-    """Returns the Möbius function of two given partitions
+    """Returns the Möbius function of two given partitions (see [1])
 
     Parameters
     ----------
@@ -86,7 +90,7 @@ def weingarten_permutation(
     second_partition: tuple[tuple[int, ...], ...],
     dimension: Symbol,
 ) -> Expr:
-    r"""Returns the Weingarten function for random permutation matrices
+    r"""Returns the Weingarten function for random permutation matrices (see [1] Eq. (2.3))
 
     Parameters
     ----------
@@ -156,22 +160,31 @@ def weingarten_permutation(
 
 @lru_cache
 def weingarten_centered_permutation(
-    first_partition: tuple[tuple[int, ...], ...],
-    second_partition: tuple[tuple[int, ...], ...],
-    dimension: Symbol,
-) -> Expr:
-    r"""Returns the Weingarten function for centered random permutation matrices
+    centering_partition: tuple[tuple[int, ...], ...],
+    partition_1: tuple[tuple[int, ...], ...],
+    partition_2: tuple[tuple[int, ...], ...],
+    dimension: Symbol | int,
+) -> Expr | Fraction:
+    r"""Returns the Weingarten function for centered random permutation matrices (see [2] Eq. (3))
 
     Parameters
     ----------
-    first_partition : tuple[tuple[int, ...], ...]
+    centering_partition: tuple[tuple[int, ...], ...]
+        The centering partition
+
+    partition_1 : tuple[tuple[int, ...], ...]
         A partition of the set of :math:`k` integers :math:`[k] = \{1,2,\dots, k\}`
 
-    second_partition : tuple[tuple[int, ...], ...]
+    partition_2 : tuple[tuple[int, ...], ...]
         A second partition of the same set
 
     dimension : Symbol
         The dimension of the random permutation matrices
+
+    Raises
+    ------
+    ValueError
+        If the input partitions are incompatible
 
     Returns
     -------
@@ -183,67 +196,44 @@ def weingarten_centered_permutation(
     >>> from sympy import Symbol
     >>> from haarpy import weingarten_centered_permutation
     >>> d = Symbol('d')
-    >>> partition_1 = ((0,), (1,), (2,))
-    >>> partition_2 = ((0, 2), (1,))
-    >>> weingarten_centered_permutation(partition_1, partition_2, 3)
-    Fraction(-1, 9)
-    >>> weingarten_centered_permutation(partition_1, partition_2, d)
-    -2/(d**2*(d - 2)*(d - 1))
+    >>> centering = ((0,1), (2,), (3,4), (5,))
+    >>> partition_1 = ((0,1,2), (3,4,5))
+    >>> partition_2 = ((0,1), (2,), (3,4), (5,))
+    >>> weingarten_centered_permutation(centering, partition_1, partition_2, d)
+    1/(d*(d - 5)*(d - 3)*(d - 2))
 
     See Also
     --------
     :func:`haarpy.partition.meet_operation`
         Returns the greatest lower bound of the two input partitions
-    :func:`haarpy.partition.join_operation`
-        Returns the least upper bound of the two input partitions
     :func:`haarpy.permutation.mobius_function`
         Returns the Möbius function of two given partitions
     """
-    singleton_set_size = sum(
-        1 for block in join_operation(first_partition, second_partition) if len(block) == 1
-    )
+    if not (
+        sum(map(len, centering_partition))
+        == sum(map(len, partition_1))
+        == sum(map(len, partition_2))
+    ):
+        raise ValueError
 
-    disjoint_partition_tuple = tuple(
-        (partition for partition in set_partitions(block))
-        for block in meet_operation(first_partition, second_partition)
-    )
+    centering_length = len(centering_partition)
+    weingarten = 0
+    for subset in powerset(centering_length):
+        coarsed = _coarsed_partition(centering_partition, subset)
 
-    inferieur_partition_tuple = tuple(
-        tuple(block for partition in partition_tuple for block in partition)
-        for partition_tuple in product(*disjoint_partition_tuple)
-    )
+        if not (partial_order(partition_1, coarsed) and partial_order(partition_2, coarsed)):
+            continue
 
-    if isinstance(dimension, int):
-        weingarten = sum(
-            (-1) ** i
-            * Fraction(binomial(singleton_set_size, i))
-            * sum(
-                Fraction(
-                    mobius_function(partition, first_partition)
-                    * mobius_function(partition, second_partition),
-                    dimension**i * prod(dimension - j for j in range(len(partition) - i)),
-                )
-                for partition in inferieur_partition_tuple
+        weingarten += (-1) ** (centering_length - len(subset)) * prod(
+            weingarten_permutation(
+                _restricted_partition(partition_1, block),
+                _restricted_partition(partition_2, block),
+                dimension,
             )
-            for i in range(singleton_set_size + 1)
-        )
-    else:
-        weingarten_gen = (
-            (-1) ** i
-            * binomial(singleton_set_size, i)
-            * sum(
-                mobius_function(partition, first_partition)
-                * mobius_function(partition, second_partition)
-                / dimension**i
-                / prod(dimension - j for j in range(len(partition) - i))
-                for partition in inferieur_partition_tuple
-            )
-            for i in range(singleton_set_size + 1)
+            for block in coarsed
         )
 
-        weingarten = _simplify(weingarten_gen)
-
-    return weingarten
+    return weingarten if isinstance(dimension, int) else _simplify(weingarten)
 
 
 @lru_cache
@@ -319,19 +309,27 @@ def haar_integral_permutation(
 
 @lru_cache
 def haar_integral_centered_permutation(
+    centering_partition: tuple[tuple[int, ...], ...],
     row_indices: tuple[int, ...],
     column_indices: tuple[int, ...],
-    dimension: Symbol,
-) -> Expr:
-    """Returns the integral over Haar random centered permutation matrices
+    dimension: Symbol | int,
+) -> Expr | Fraction:
+    """Returns the integral over centered monomials of Haar random permutation
+    matrices (see [2] Eq. (5))
 
     Parameters
     ----------
+    centering_partition: tuple[tuple[int, ...], ...]
+        The centering partition
+
     row_indices : tuple[int, ...]
         A sequence of row indices
 
     column_indices : tuple[int, ...]
         A sequence of column indices
+
+    dimension: Symbol | int
+        The dimension of the permutation group
 
     Returns
     -------
@@ -342,6 +340,8 @@ def haar_integral_centered_permutation(
     ------
     TypeError
         If the input parameters are not of type ``Sequence``
+    TypeError
+        If the dimension is neither a symbol nor a integer
     ValueError
         If the input sequences are of different length
 
@@ -350,12 +350,11 @@ def haar_integral_centered_permutation(
     >>> from sympy import Symbol
     >>> from haarpy import haar_integral_centered_permutation
     >>> d = Symbol('d')
-    >>> row_indices = (0, 1, 2)
-    >>> column_indices = (0, 1, 1)
-    >>> haar_integral_centered_permutation(row_indices, column_indices, 3)
-    Fraction(-1, 27)
-    >>> haar_integral_centered_permutation(row_indices, column_indices, d)
-    -2/(d**3*(d - 1))
+    >>> centering = ((0,1), (2,3))
+    >>> row_indices = (0,1,2,3)
+    >>> column_indices = (1,0,3,2)
+    >>> haar_integral_centered_permutation(centering, row_indices, column_indices, d)
+    2*(2*d - 3)/(d**2*(d - 3)*(d - 2)*(d - 1)**2)
 
     See Also
     --------
@@ -366,31 +365,28 @@ def haar_integral_centered_permutation(
     """
     if not (isinstance(row_indices, Sequence) and isinstance(column_indices, Sequence)):
         raise TypeError
+    if not isinstance(dimension, (Expr, int)):
+        raise TypeError
+    if not sum(map(len, centering_partition)) == len(row_indices) == len(column_indices):
+        raise ValueError
 
-    if len(row_indices) != len(column_indices):
-        raise ValueError("Wrong tuple format")
-
-    row_partition = tuple(
-        tuple(index for index, value in enumerate(row_indices) if value == unique)
-        for unique in set(row_indices)
-    )
-    column_partition = tuple(
-        tuple(index for index, value in enumerate(column_indices) if value == unique)
-        for unique in set(column_indices)
-    )
+    size = len(row_indices)
+    row_partition = _sequence_to_partition(row_indices)
+    column_partition = _sequence_to_partition(column_indices)
 
     integral_gen = (
         weingarten_centered_permutation(
-            partition_sigma,
-            partition_tau,
+            centering_partition,
+            partition_1,
+            partition_2,
             dimension,
         )
-        for partition_sigma, partition_tau in product(
-            set_partitions(tuple(i for i, _ in enumerate(row_indices))),
-            set_partitions(tuple(i for i, _ in enumerate(column_indices))),
+        for partition_1, partition_2 in product(
+            set_partitions(tuple(range(size))),
+            repeat=2,
         )
-        if partial_order(partition_sigma, row_partition)
-        and partial_order(partition_tau, column_partition)
+        if partial_order(partition_1, row_partition)
+        and partial_order(partition_2, column_partition)
     )
 
     return sum(integral_gen) if isinstance(dimension, int) else _simplify(integral_gen)

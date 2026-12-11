@@ -60,6 +60,7 @@ Functions
     mobius_function
     set_partitions
     pair_partitions
+    powerset
     partial_order
     meet_operation
     join_operation
@@ -73,6 +74,7 @@ Code details
 from .partition import (
     set_partitions,
     pair_partitions,
+    powerset,
     partial_order,
     meet_operation,
     join_operation,
@@ -173,6 +175,7 @@ __all__ = [
     "mobius_function",
     "set_partitions",
     "pair_partitions",
+    "powerset",
     "partial_order",
     "meet_operation",
     "join_operation",
