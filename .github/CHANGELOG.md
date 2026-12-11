@@ -1,7 +1,7 @@
 # Release 0.1.2
 
 ### New features
-* Added a `powerset` function that yields all subsets of [n]:={0,1,...,n-1} for a given integer parameter n.
+* Added a `powerset` function that yields all subsets of [n]:={0,1,...,n-1} for a given integer n.
 
 ### Breaking changes
 * The function `haar_integral_centered_permutation` based on [arXiv:2503.18453](https://arxiv.org/abs/2503.18453) Thm. 2.1 to compute moments of (single entry) centered monomials in random permutation matrices has been generalized based on [arXiv:2612.13224](https://arxiv.org/abs/2612.13224) to compture moments of block-centered monomials in random permutation matrices. A new parameter `centering_partition` that dictates the block-centering is now required.
