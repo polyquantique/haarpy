@@ -72,6 +72,8 @@ def _haar_integral_quantum(
         raise ValueError("Wrong tuple format")
 
     degree = len(sequences[0])
+    if pair and degree % 2:
+        return 0
     partition_tuple = tuple(partition for partition in non_crossing_partitions(degree, pair))
 
     weingarten_matrix = gram_matrix(partition_tuple, group_dimension).inv()

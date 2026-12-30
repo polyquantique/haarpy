@@ -19,11 +19,12 @@ from math import factorial, prod
 from itertools import product
 from fractions import Fraction
 from random import seed, randint
+from unittest.mock import patch
 import pytest
 from sympy import Symbol, factorial2
 from sympy.combinatorics import Permutation, SymmetricGroup
 import haarpy as ap
-from haarpy.orthogonal import _column_integral_orthogonal
+from haarpy.orthogonal import _column_integral_orthogonal, _haar_integral_orthogonal_collins
 
 seed(137)
 d = Symbol("d")
@@ -456,6 +457,11 @@ def test_haar_integral_orthogonal_trivial(monomial, structure, algo, result):
         (((2, 0, 0), (0, 2, 2), (2, 0, 0)), "matrix"),
         (((2, 0, 1, 1), (0, 2, 1, 1), (0, 0, 0, 0), (0, 0, 0, 0)), "matrix"),
         (((0, 0, 1, 1), (0, 0, 1, 1), (1, 0, 1, 0), (1, 0, 1, 0)), "matrix"),
+        (((0, 0, 0, 0), (0, 0, 1, 1)), "sequences"),
+        (((0, 0, 1, 1), (0, 0, 0, 0)), "sequences"),
+        (((2, 2),), "matrix"),
+        (((2,), (2,)), "matrix"),
+        (((0, 2, 0), (0, 2, 0), (0, 0, 0)), "matrix"),
     ],
 )
 def test_haar_integral_orthogonal_gorin_collins_reconcile(monomial, structure):
@@ -559,3 +565,38 @@ def test_haar_integral_orthogonal_power_matrix_value_error(power_matrix):
 def test_zero_column_integral_orthogonal(column):
     "Vanishing column integral"
     assert not _column_integral_orthogonal(column, d)
+
+
+@pytest.mark.parametrize(
+    "monomial, structure, expected_powers",
+    [
+        (((1, 1, 1, 1), (0, 0, 2, 2)), "sequences", (2, 2)),
+        (((0, 0, 2, 2), (1, 1, 1, 1)), "sequences", (2, 2)),
+        (((3, 3, 3, 3), (4, 4, 4, 4)), "sequences", (4,)),
+        (((0, 0, 0), (2, 0, 4), (0, 0, 0)), "matrix", (2, 4)),
+        (((0, 2, 0), (0, 4, 0), (0, 0, 0)), "matrix", (2, 4)),
+        (((0,) * 6 + (1,) * 6, (0,) * 12), "sequences", (6, 6)),
+    ],
+)
+def test_haar_integral_orthogonal_collins_column_fast_path(monomial, structure, expected_powers):
+    "Test that Collins' orthogonal algorithm delegates single-row/column integrals to _column_integral_orthogonal"
+    ap.haar_integral_orthogonal.cache_clear()
+    _haar_integral_orthogonal_collins.cache_clear()
+    expected_symb = prod(factorial2(p - 1) for p in expected_powers) / prod(
+        (d + i) for i in range(0, sum(expected_powers), 2)
+    )
+    with (
+        patch(
+            "haarpy.orthogonal._column_integral_orthogonal",
+            wraps=_column_integral_orthogonal,
+        ) as mock_col,
+        patch("haarpy.orthogonal.weingarten_orthogonal") as mock_wg,
+    ):
+        res_symb = ap.haar_integral_orthogonal(monomial, d, "collins", structure)
+        res_num = ap.haar_integral_orthogonal(monomial, 7, "collins", structure)
+
+    assert mock_col.call_count == 2
+    mock_wg.assert_not_called()
+    assert res_symb == expected_symb
+    assert isinstance(res_num, Fraction)
+    assert res_num == Fraction(int(res_symb.subs(d, 7).p), int(res_symb.subs(d, 7).q))
