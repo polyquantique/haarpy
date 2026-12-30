@@ -217,3 +217,35 @@ def test_quantum_group_test_type_error(dimension):
     "Test type error for wrong dimension format"
     with pytest.raises(TypeError):
         ap.haar_integral_free_symmetric(((0, 0), (0, 0)), dimension)
+    with pytest.raises(TypeError):
+        ap.haar_integral_free_orthogonal(((0,), (0,)), dimension)
+
+
+@pytest.mark.parametrize(
+    "sequences",
+    [
+        ((0,), (0,)),
+        ((0,), (1,)),
+        ((0, 0, 0), (0, 0, 0)),
+        ((0, 1, 0), (0, 1, 0)),
+        ((0, 0, 1, 1, 2), (0, 0, 1, 1, 2)),
+    ],
+)
+def test_free_orthogonal_odd_degree_zero(sequences):
+    "Free orthogonal group integrals vanish when the monomial has odd degree"
+    assert ap.haar_integral_free_orthogonal(sequences, d) == 0
+    assert ap.haar_integral_free_orthogonal(sequences, randint(5, 20)) == 0
+
+
+@pytest.mark.parametrize(
+    "sequences",
+    [
+        ((0, 1, 2),),
+        ((0,), (1,), (2,)),
+        ((0, 1, 2), (0, 1)),
+    ],
+)
+def test_free_orthogonal_sequence_error(sequences):
+    "Invalid tuple format still raises ValueError even for odd-length sequences"
+    with pytest.raises(ValueError, match="Wrong tuple format"):
+        ap.haar_integral_free_orthogonal(sequences, d)

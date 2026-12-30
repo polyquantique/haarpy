@@ -262,6 +262,14 @@ def _haar_integral_orthogonal_collins(
     if degree == 0:
         return 1
 
+    if len(set(seq_i)) == 1:
+        col_vector = tuple(sorted(Counter(seq_j).values()))
+        return _column_integral_orthogonal(col_vector, orthogonal_dimension)
+
+    if len(set(seq_j)) == 1:
+        col_vector = tuple(sorted(Counter(seq_i).values()))
+        return _column_integral_orthogonal(col_vector, orthogonal_dimension)
+
     permutation_i = (
         perm
         for perm in hyperoctahedral_transversal(degree)
@@ -313,15 +321,14 @@ def _column_integral_orthogonal(col_vector: tuple[int, ...], group_dimension: Sy
         numerator *= rf(Rational(1, 2), col_element // 2)
 
     denominator = rf(
-        (
-            group_dimension / 2
-            if isinstance(group_dimension, Symbol)
-            else Rational(group_dimension, 2)
-        ),
+        (Rational(group_dimension, 2) if isinstance(group_dimension, int) else group_dimension / 2),
         half_total,
     )
 
-    return numerator / denominator
+    if isinstance(group_dimension, int):
+        return Fraction(numerator / denominator)
+
+    return _simplify(numerator / denominator)
 
 
 @lru_cache

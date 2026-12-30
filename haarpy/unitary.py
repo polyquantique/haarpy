@@ -219,6 +219,20 @@ def _haar_integral_unitary_collins(
     if len(seq_i) == 0:
         return 1
 
+    if len(set(seq_i) | set(seq_i_prime)) == 1:
+        counts_m, counts_n = Counter(seq_j), Counter(seq_j_prime)
+        col_vector_m, col_vector_n = zip(
+            *sorted((counts_m[idx], counts_n[idx]) for idx in set(counts_m) | set(counts_n))
+        )
+        return _column_integral_unitary(col_vector_m, col_vector_n, unitary_dimension)
+
+    if len(set(seq_j) | set(seq_j_prime)) == 1:
+        counts_m, counts_n = Counter(seq_i), Counter(seq_i_prime)
+        col_vector_m, col_vector_n = zip(
+            *sorted((counts_m[idx], counts_n[idx]) for idx in set(counts_m) | set(counts_n))
+        )
+        return _column_integral_unitary(col_vector_m, col_vector_n, unitary_dimension)
+
     class_mapping = Counter(
         get_conjugacy_class(cycle_i * ~cycle_j)
         for cycle_i, cycle_j in product(
@@ -270,6 +284,9 @@ def _column_integral_unitary(
 
     numerator = Integer(prod(factorial(m) for m in col_vector_m))
     denominator = rf(group_dimension, sum(col_vector_m))
+
+    if isinstance(group_dimension, int):
+        return Fraction(int(numerator), int(denominator))
 
     return _simplify(numerator / denominator)
 

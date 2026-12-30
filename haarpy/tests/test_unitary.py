@@ -15,14 +15,16 @@
 Unitary tests
 """
 
+from unittest.mock import patch
 import pytest
 from fractions import Fraction
+from math import factorial, prod
 from random import seed, randint
 from sympy.combinatorics import Permutation
-from sympy import Symbol, simplify, fraction, factor
+from sympy import Symbol, simplify, fraction, factor, rf
 from sympy.combinatorics.named_groups import SymmetricGroup
 import haarpy as ap
-from haarpy.unitary import _column_integral_unitary
+from haarpy.unitary import _column_integral_unitary, _haar_integral_unitary_collins
 
 seed(137)
 d = Symbol("d")
@@ -312,6 +314,10 @@ def test_haar_integral_unitary_trivial(monomial, monomial_conj, structure, algo,
         (((2, 0, 0), (0, 2, 2), (2, 0, 0)), ((1, 1, 0), (1, 1, 2), (2, 0, 0)), "matrix"),
         (((1, 1, 1), (1, 1, 1), (1, 1, 1)), ((3, 0, 0), (0, 3, 0), (0, 0, 3)), "matrix"),
         (((1, 1, 1),), ((1, 1, 1),), "matrix"),
+        (((2,), (1,), (1,)), ((2,), (1,), (1,)), "matrix"),
+        (((0, 2, 0), (0, 1, 0), (0, 1, 0)), ((0, 2, 0), (0, 1, 0), (0, 1, 0)), "matrix"),
+        (((0, 0, 0), (0, 1, 1)), ((0, 0, 0), (0, 1, 1)), "sequences"),
+        (((0, 1, 1), (2, 2, 2)), ((0, 1, 1), (2, 2, 2)), "sequences"),
     ],
 )
 def test_haar_integral_unitary_gorin_collins_reconcile(monomial, monomial_conj, structure):
@@ -427,3 +433,38 @@ def test_column_integral_unitary_value_error(column_m, column_n):
     "Test value error if both columns are of different lengths"
     with pytest.raises(ValueError):
         _column_integral_unitary(column_m, column_n, d)
+
+
+@pytest.mark.parametrize(
+    "monomial, monomial_conj, structure, expected_powers",
+    [
+        (((0, 0, 0), (0, 1, 1)), ((0, 0, 0), (0, 1, 1)), "sequences", (1, 2)),
+        (((0, 1, 1), (2, 2, 2)), ((0, 1, 1), (2, 2, 2)), "sequences", (1, 2)),
+        (((3, 3, 3), (4, 4, 4)), ((3, 3, 3), (4, 4, 4)), "sequences", (3,)),
+        (((0, 0, 0, 0), (0, 1, 1, 2)), ((0, 0, 0, 0), (0, 1, 1, 2)), "sequences", (1, 1, 2)),
+        (((0, 0, 0), (1, 2, 0), (0, 0, 0)), ((0, 0, 0), (1, 2, 0), (0, 0, 0)), "matrix", (1, 2)),
+        (((0, 1, 0), (0, 2, 0), (0, 0, 0)), ((0, 1, 0), (0, 2, 0), (0, 0, 0)), "matrix", (1, 2)),
+        (((0,) * 5 + (1,) * 5, (0,) * 10), ((0,) * 5 + (1,) * 5, (0,) * 10), "sequences", (5, 5)),
+    ],
+)
+def test_haar_integral_unitary_collins_column_fast_path(
+    monomial, monomial_conj, structure, expected_powers
+):
+    "Test that Collins' unitary algorithm delegates single-row/column integrals to _column_integral_unitary"
+    ap.haar_integral_unitary.cache_clear()
+    _haar_integral_unitary_collins.cache_clear()
+    expected_symb = prod(factorial(p) for p in expected_powers) / rf(d, sum(expected_powers))
+    with (
+        patch(
+            "haarpy.unitary._column_integral_unitary", wraps=_column_integral_unitary
+        ) as mock_col,
+        patch("haarpy.unitary.weingarten_unitary") as mock_wg,
+    ):
+        res_symb = ap.haar_integral_unitary(monomial, monomial_conj, d, "collins", structure)
+        res_num = ap.haar_integral_unitary(monomial, monomial_conj, 7, "collins", structure)
+
+    assert mock_col.call_count == 2
+    mock_wg.assert_not_called()
+    assert res_symb == expected_symb
+    assert isinstance(res_num, Fraction)
+    assert res_num == Fraction(int(res_symb.subs(d, 7).p), int(res_symb.subs(d, 7).q))
